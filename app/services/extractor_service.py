@@ -1,7 +1,11 @@
 import os
 from groq import Groq
+import json
 
 from config import MODEL_NAME
+
+from pipeline.formatter import aggregate_results
+from pipeline.formatter import safe_json_loads
 
 client = Groq(
     api_key=os.environ.get("GROQ_API_KEY"),
@@ -17,7 +21,9 @@ Extract the following fields:
 - asset
 - pendapatan
 - laba_bersih
+- currency
 
+Choose the latest year from the data if multiple data are found.
 Return ONLY valid JSON.
 If a value is not found, return null.
 """
@@ -27,18 +33,16 @@ def call_groq(messages):
     completion = client.chat.completions.create(
         model=MODEL_NAME,
         messages=messages,
-        temperature=0,  # penting untuk konsistensi
+        temperature=0,  # untuk konsistensi
         max_completion_tokens=100,
-        stream=False  # kita tidak butuh streaming
+        stream=False  # tidak butuh streaming
     )
 
     return completion.choices[0].message.content
 
 def extract_from_pages(pages):
 
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT}
-    ]
+    results = []
 
     for i, page in enumerate(pages):
 
@@ -52,12 +56,31 @@ Here is part of a financial report:
 Extract the data.
 """
 
-        messages.append({"role": "user", "content": user_prompt})
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt}
+        ]
 
         response = call_groq(messages)
 
+        data = safe_json_loads(response)
+
+        if data:
+            results.append(data)
+        else:
+            print("JSON ERROR:", response)
+
         print("Response:", response)  # debugging
 
-        messages.append({"role": "assistant", "content": response})
 
-    return messages[-1]["content"]
+    return results
+
+
+
+def extract_pipeline(pages):
+
+    raw_results = extract_from_pages(pages)
+
+    final = aggregate_results(raw_results)
+
+    return final

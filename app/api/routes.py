@@ -4,7 +4,7 @@ import os
 
 from pipeline.parser import extract_pages
 from pipeline.filter import filter_pages
-from app.services.extractor_service import extract_from_pages
+from app.services.extractor_service import extract_pipeline
 
 router = APIRouter()
 
@@ -21,7 +21,7 @@ async def extract_financial_data(file: UploadFile = File(...)):
     pages = extract_pages(file_path) # result: list of dict(page, text)
     filtered_pages = filter_pages(pages) # ambil halaman match
 
-    result = extract_from_pages(filtered_pages) # send to LLM
+    result = extract_pipeline(filtered_pages) # send to LLM
 
     return {
         "result": result
